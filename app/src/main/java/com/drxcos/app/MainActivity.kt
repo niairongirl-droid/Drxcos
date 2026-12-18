@@ -122,12 +122,29 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ModulesScreen(modifier: Modifier = Modifier) {
+    var profileTools by remember { mutableStateOf(true) }
+    var activityStudio by remember { mutableStateOf(true) }
+    var chatUtilities by remember { mutableStateOf(false) }
     Page(modifier) {
-        PageHeading("Modules", "Optional features for your DRXCOS workspace.")
-        FeatureCard(Icons.Default.Person, "Profile tools", "Profile layout ideas and customization previews")
-        FeatureCard(Icons.Default.AutoAwesome, "Activity Studio", "Create and preview activity cards")
-        FeatureCard(Icons.Default.Chat, "Chat utilities", "A home for supported Discord API features")
-        InfoCard("Module system", "This first build is a UI scaffold. Installable third-party modules are not enabled yet.")
+        PageHeading("Modules", "Turn workspace features on or off.")
+        ModuleToggle("Profile tools", "Profile layout and customization previews", profileTools) { profileTools = it }
+        ModuleToggle("Activity Studio", "Create and preview activity cards", activityStudio) { activityStudio = it }
+        ModuleToggle("Chat utilities", "A home for supported Discord API features", chatUtilities) { chatUtilities = it }
+        InfoCard("Module system", "These switches control the local demo interface. Connected Discord features will be added after the official authorization flow is configured.")
+    }
+}
+
+@Composable
+private fun ModuleToggle(title: String, subtitle: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 12.sp)
+        }
+        Switch(checked = enabled, onCheckedChange = onChange)
     }
 }
 
