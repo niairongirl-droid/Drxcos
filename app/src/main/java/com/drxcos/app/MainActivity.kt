@@ -277,7 +277,7 @@ private fun DrxcosDiscordApp(
                     Text(testMessage, color = if (testMessage.startsWith("PASS")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("OAuth2 PKCE • identify scope only • tokens encrypted with Android Keystore", color = Muted, fontSize = 10.sp)
+                Text("OAuth2 PKCE • encrypted refresh session • Android Keystore", color = Muted, fontSize = 10.sp)
                 Text("DRXCOS is a companion app, not a modified Discord client.", color = Muted, fontSize = 10.sp)
             }
         }
