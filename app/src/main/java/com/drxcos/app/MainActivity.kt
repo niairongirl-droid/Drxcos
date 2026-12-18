@@ -6,7 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 
 private val Background = Color(0xFF090711)
 private val SurfaceDark = Color(0xFF171322)
@@ -26,16 +27,22 @@ private val Purple = Color(0xFF9B5CFF)
 private val Muted = Color(0xFFAAA2B8)
 
 class MainActivity : ComponentActivity() {
-    private var discordStatus by mutableStateOf("Not connected")
+    private var discordProfile by mutableStateOf<DiscordProfile?>(null)
+    private var discordMessage by mutableStateOf("Not connected")
     private var connecting by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             DrxcosApp(
-                discordStatus = discordStatus,
+                discordProfile = discordProfile,
+                discordMessage = discordMessage,
                 connecting = connecting,
-                onConnectDiscord = { connectDiscord() }
+                onConnectDiscord = { connectDiscord() },
+                onDisconnectDiscord = {
+                    discordProfile = null
+                    discordMessage = "Not connected"
+                }
             )
         }
         intent?.data?.let { handleDiscordCallback(it) }
@@ -53,7 +60,7 @@ class MainActivity : ComponentActivity() {
             startActivity(DiscordOAuth.authorizationIntent(this))
         } catch (error: Exception) {
             connecting = false
-            discordStatus = "Couldn't open Discord authorization."
+            discordMessage = "Couldn't open Discord authorization."
         }
     }
 
@@ -61,7 +68,16 @@ class MainActivity : ComponentActivity() {
         connecting = true
         val handled = DiscordOAuth.handleCallback(uri) { result ->
             runOnUiThread {
-                discordStatus = result
+                result.fold(
+                    onSuccess = {
+                        discordProfile = it
+                        discordMessage = "Connected"
+                    },
+                    onFailure = {
+                        discordProfile = null
+                        discordMessage = it.message ?: "Connection failed"
+                    }
+                )
                 connecting = false
             }
         }
@@ -75,9 +91,11 @@ private enum class Screen(val label: String) {
 
 @Composable
 private fun DrxcosApp(
-    discordStatus: String,
+    discordProfile: DiscordProfile?,
+    discordMessage: String,
     connecting: Boolean,
-    onConnectDiscord: () -> Unit
+    onConnectDiscord: () -> Unit,
+    onDisconnectDiscord: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Screen.Home) }
     MaterialTheme(
@@ -117,14 +135,12 @@ private fun DrxcosApp(
             }
         ) { padding ->
             when (selected) {
-                Screen.Home -> HomeScreen(Modifier.padding(padding))
+                Screen.Home -> HomeScreen(Modifier.padding(padding), discordProfile, discordMessage)
                 Screen.Modules -> ModulesScreen(Modifier.padding(padding))
                 Screen.Themes -> ThemesScreen(Modifier.padding(padding))
                 Screen.Profile -> ProfileScreen(
-                    Modifier.padding(padding),
-                    discordStatus,
-                    connecting,
-                    onConnectDiscord
+                    Modifier.padding(padding), discordProfile, discordMessage, connecting,
+                    onConnectDiscord, onDisconnectDiscord
                 )
             }
         }
@@ -141,7 +157,7 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
 }
 
 @Composable
-private fun HomeScreen(modifier: Modifier = Modifier) {
+private fun HomeScreen(modifier: Modifier = Modifier, profile: DiscordProfile?, message: String) {
     Page(modifier) {
         Text("DRXCOS", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
         Text("YOUR DISCORD COMPANION", color = Purple, fontSize = 11.sp, letterSpacing = 2.sp)
@@ -154,15 +170,16 @@ private fun HomeScreen(modifier: Modifier = Modifier) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("WELCOME TO DRXCOS", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("A customizable Discord companion built for your setup.", color = Muted)
-                Text("VERSION 0.1.0 • EARLY BUILD", color = Color(0xFFC18AFF), fontSize = 10.sp)
+                Text("VERSION 0.2.0 • EARLY BUILD", color = Color(0xFFC18AFF), fontSize = 10.sp)
             }
         }
         SectionTitle("QUICK ACCESS")
         FeatureCard(Icons.Default.Extension, "Modules", "Explore planned add-ons and tools")
         FeatureCard(Icons.Default.Palette, "Themes", "Choose the look of your workspace")
         FeatureCard(Icons.Default.AutoAwesome, "Activity Studio", "Design and preview activity cards")
-        SectionTitle("CONNECTION")
-        InfoCard("Discord connection", "Not connected yet. Sign-in will use Discord's official authorization flow.")
+        SectionTitle("DISCORD ACCOUNT")
+        if (profile != null) DiscordAccountCard(profile)
+        else InfoCard("Discord connection", if (message == "Not connected") "Connect Discord from the Profile tab." else message)
     }
 }
 
@@ -176,7 +193,7 @@ private fun ModulesScreen(modifier: Modifier = Modifier) {
         ModuleToggle("Profile tools", "Profile layout and customization previews", profileTools) { profileTools = it }
         ModuleToggle("Activity Studio", "Create and preview activity cards", activityStudio) { activityStudio = it }
         ModuleToggle("Chat utilities", "A home for supported Discord API features", chatUtilities) { chatUtilities = it }
-        InfoCard("Module system", "These switches control the local demo interface. Connected Discord features will be added after the official authorization flow is configured.")
+        InfoCard("Module system", "These are local feature switches. Future integrations will use supported Discord APIs; this app does not modify the official Discord app.")
     }
 }
 
@@ -221,24 +238,58 @@ private fun ThemesScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun ProfileScreen(
     modifier: Modifier = Modifier,
-    discordStatus: String,
+    profile: DiscordProfile?,
+    message: String,
     connecting: Boolean,
-    onConnectDiscord: () -> Unit
+    onConnectDiscord: () -> Unit,
+    onDisconnectDiscord: () -> Unit
 ) {
     Page(modifier) {
-        PageHeading("Profile", "Connect your Discord account securely.")
-        InfoCard("Account status", discordStatus)
-        Button(
-            onClick = onConnectDiscord,
-            enabled = !connecting && !discordStatus.startsWith("Connected as"),
-            modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(containerColor = Purple)
-        ) {
-            Text(if (connecting) "Waiting for Discord..." else "Connect Discord")
+        PageHeading("Profile", "Your linked Discord account.")
+        if (profile != null) DiscordAccountCard(profile) else InfoCard("Account status", message)
+        if (profile == null) {
+            Button(
+                onClick = onConnectDiscord,
+                enabled = !connecting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Purple)
+            ) { Text(if (connecting) "Waiting for Discord..." else "Connect Discord") }
+        } else {
+            OutlinedButton(
+                onClick = onDisconnectDiscord,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF8A9A))
+            ) { Text("Disconnect") }
         }
         InfoCard("Discord application", "Application ID: ${BuildConfig.DISCORD_APPLICATION_ID}")
-        InfoCard("Permissions", "DRXCOS currently requests only identify, which allows it to read your basic Discord profile.")
-        InfoCard("Security", "Sign-in uses OAuth2 with PKCE. The access token is kept in memory only for this early build; no password or Client Secret is collected.")
+        InfoCard("Permissions", "DRXCOS requests only identify to read your basic Discord profile.")
+        InfoCard("Security", "OAuth2 uses PKCE. The access token is held in memory only and is not written to storage.")
+    }
+}
+
+@Composable
+private fun DiscordAccountCard(profile: DiscordProfile) {
+    Row(
+        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (profile.avatarUrl != null) {
+            AsyncImage(
+                model = profile.avatarUrl,
+                contentDescription = "Discord profile picture",
+                modifier = Modifier.size(58.dp).background(Color(0xFF302044), CircleShape)
+            )
+        } else {
+            Box(Modifier.size(58.dp).background(Color(0xFF302044), CircleShape), contentAlignment = Alignment.Center) {
+                Text(profile.displayName.take(1).uppercase(), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(profile.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("@${profile.username}", color = Muted, fontSize = 12.sp)
+            Text("DISCORD CONNECTED", color = Color(0xFF8BE0AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
 
