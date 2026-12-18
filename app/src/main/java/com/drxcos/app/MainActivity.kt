@@ -95,7 +95,7 @@ private fun DrxcosApp(
     onDisconnectDiscord: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Screen.Home) }
-    var activeTheme by remember { mutableStateOf("Midnight MaterialTheme.colorScheme.primary") }
+    var activeTheme by remember { mutableStateOf("Midnight Purple") }
     val themeColors = when (activeTheme) {
         "Obsidian" -> Triple(Color(0xFF080A0F), Color(0xFF171B24), Color(0xFF83A4FF))
         "Violet Glow" -> Triple(Color(0xFF100715), Color(0xFF24132E), Color(0xFFD36BFF))
@@ -220,7 +220,7 @@ private fun ModuleToggle(title: String, subtitle: String, enabled: Boolean, onCh
 private fun ThemesScreen(modifier: Modifier = Modifier, active: String, onSelect: (String) -> Unit) {
     Page(modifier) {
         PageHeading("Themes", "Pick a visual style.")
-        listOf("Midnight MaterialTheme.colorScheme.primary", "Obsidian", "Violet Glow").forEach { name ->
+        listOf("Midnight Purple", "Obsidian", "Violet Glow").forEach { name ->
             Row(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
                     .clickable { onSelect(name) }.padding(16.dp),
