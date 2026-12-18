@@ -11,10 +11,13 @@ import java.net.URLEncoder
 import java.security.MessageDigest
 import java.security.SecureRandom
 
-/**
- * Minimal Discord OAuth2 authorization-code flow with PKCE.
- * Tokens are kept in memory only and are never logged or written to disk.
- */
+data class DiscordProfile(
+    val id: String,
+    val username: String,
+    val displayName: String,
+    val avatarUrl: String?
+)
+
 object DiscordOAuth {
     private const val APP_ID = "1583622459087654935"
     private const val REDIRECT_URI = "discord-$APP_ID:/authorize/callback"
@@ -24,25 +27,13 @@ object DiscordOAuth {
     fun authorizationIntent(context: Context): Intent {
         val random = SecureRandom()
         val verifierBytes = ByteArray(32).also(random::nextBytes)
-        val verifier = Base64.encodeToString(
-            verifierBytes,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+        val verifier = Base64.encodeToString(verifierBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         val stateBytes = ByteArray(24).also(random::nextBytes)
-        val state = Base64.encodeToString(
-            stateBytes,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
-        val challengeBytes = MessageDigest.getInstance("SHA-256")
-            .digest(verifier.toByteArray(Charsets.US_ASCII))
-        val challenge = Base64.encodeToString(
-            challengeBytes,
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
-
+        val state = Base64.encodeToString(stateBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+        val challengeBytes = MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII))
+        val challenge = Base64.encodeToString(challengeBytes, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
         pendingState = state
         pendingVerifier = verifier
-
         val url = Uri.parse("https://discord.com/oauth2/authorize").buildUpon()
             .appendQueryParameter("client_id", APP_ID)
             .appendQueryParameter("response_type", "code")
@@ -52,36 +43,28 @@ object DiscordOAuth {
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "S256")
             .build()
-
         return Intent(Intent.ACTION_VIEW, url)
     }
 
-    fun handleCallback(uri: Uri, callback: (String) -> Unit): Boolean {
+    fun handleCallback(uri: Uri, callback: (Result<DiscordProfile>) -> Unit): Boolean {
         if (uri.scheme != "discord-$APP_ID") return false
-
         val expectedState = pendingState
         val verifier = pendingVerifier
         pendingState = null
         pendingVerifier = null
-
-        if (expectedState == null || verifier == null ||
-            uri.getQueryParameter("state") != expectedState
-        ) {
-            callback("Sign-in could not be verified. Please try again.")
+        if (expectedState == null || verifier == null || uri.getQueryParameter("state") != expectedState) {
+            callback(Result.failure(IllegalStateException("Sign-in could not be verified. Please try again.")))
             return true
         }
-
-        uri.getQueryParameter("error")?.let {
-            callback("Discord sign-in was cancelled or denied.")
+        if (uri.getQueryParameter("error") != null) {
+            callback(Result.failure(IllegalStateException("Discord sign-in was cancelled or denied.")))
             return true
         }
-
         val code = uri.getQueryParameter("code")
         if (code.isNullOrBlank()) {
-            callback("Discord did not return an authorization code.")
+            callback(Result.failure(IllegalStateException("Discord did not return an authorization code.")))
             return true
         }
-
         Thread {
             val result = try {
                 val form = listOf(
@@ -90,63 +73,46 @@ object DiscordOAuth {
                     "code" to code,
                     "redirect_uri" to REDIRECT_URI,
                     "code_verifier" to verifier
-                ).joinToString("&") { (key, value) ->
-                    "${enc(key)}=${enc(value)}"
-                }
-
-                val tokenConnection = (URL("https://discord.com/api/v10/oauth2/token")
-                    .openConnection() as HttpURLConnection).apply {
+                ).joinToString("&") { (key, value) -> "${enc(key)}=${enc(value)}" }
+                val tokenConnection = (URL("https://discord.com/api/v10/oauth2/token").openConnection() as HttpURLConnection).apply {
                     requestMethod = "POST"
                     doOutput = true
                     setRequestProperty("Content-Type", "application/x-www-form-urlencoded")
                     connectTimeout = 15000
                     readTimeout = 15000
                 }
-                tokenConnection.outputStream.use {
-                    it.write(form.toByteArray(Charsets.UTF_8))
-                }
+                tokenConnection.outputStream.use { it.write(form.toByteArray(Charsets.UTF_8)) }
                 val tokenStatus = tokenConnection.responseCode
-                val tokenBody = (if (tokenStatus in 200..299) {
-                    tokenConnection.inputStream
-                } else {
-                    tokenConnection.errorStream
-                })?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val tokenBody = (if (tokenStatus in 200..299) tokenConnection.inputStream else tokenConnection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 tokenConnection.disconnect()
-                if (tokenStatus !in 200..299) {
-                    throw IllegalStateException("Token exchange was rejected. Check Public Client and redirect settings.")
-                }
-
+                if (tokenStatus !in 200..299) throw IllegalStateException("Discord rejected the token exchange.")
                 val accessToken = JSONObject(tokenBody).getString("access_token")
-                val userConnection = (URL("https://discord.com/api/v10/users/@me")
-                    .openConnection() as HttpURLConnection).apply {
+                val userConnection = (URL("https://discord.com/api/v10/users/@me").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     setRequestProperty("Authorization", "Bearer $accessToken")
                     connectTimeout = 15000
                     readTimeout = 15000
                 }
                 val userStatus = userConnection.responseCode
-                val userBody = (if (userStatus in 200..299) {
-                    userConnection.inputStream
-                } else {
-                    userConnection.errorStream
-                })?.bufferedReader()?.use { it.readText() }.orEmpty()
+                val userBody = (if (userStatus in 200..299) userConnection.inputStream else userConnection.errorStream)
+                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 userConnection.disconnect()
-                if (userStatus !in 200..299) {
-                    throw IllegalStateException("Discord profile request failed.")
-                }
+                if (userStatus !in 200..299) throw IllegalStateException("Discord profile request failed.")
                 val user = JSONObject(userBody)
-                val displayName = user.optString("global_name").ifBlank {
-                    user.optString("username", "Discord user")
-                }
-                "Connected as $displayName"
+                val userId = user.getString("id")
+                val username = user.optString("username", "Discord user")
+                val displayName = user.optString("global_name").ifBlank { username }
+                val avatarHash = user.optString("avatar").takeIf { it.isNotBlank() && it != "null" }
+                val avatarUrl = avatarHash?.let { "https://cdn.discordapp.com/avatars/$userId/$it.png?size=128" }
+                Result.success(DiscordProfile(userId, username, displayName, avatarUrl))
             } catch (error: Exception) {
-                "Connection failed: ${error.message ?: "please try again"}"
+                Result.failure<DiscordProfile>(error)
             }
             callback(result)
         }.start()
         return true
     }
 
-    private fun enc(value: String): String =
-        URLEncoder.encode(value, Charsets.UTF_8.name())
+    private fun enc(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
 }
