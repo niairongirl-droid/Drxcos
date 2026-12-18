@@ -76,7 +76,7 @@ object DiscordOAuth {
             .appendQueryParameter("client_id", APP_ID)
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("redirect_uri", REDIRECT_URI)
-            .appendQueryParameter("scope", "identify account.global_name.update")
+            .appendQueryParameter("scope", "identify")
             .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "S256")
