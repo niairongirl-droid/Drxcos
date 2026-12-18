@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -182,10 +184,10 @@ private fun DrxcosDiscordApp(
     )) {
         Surface(Modifier.fillMaxSize(), color = Background) {
             Column(
-                Modifier.fillMaxSize().padding(horizontal = 22.dp, vertical = 28.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Text("DRXCOS", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
+                Text("DRXCOS", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, letterSpacing = 2.sp)
                 Text("DISCORD COMPANION", color = Purple, fontSize = 11.sp, letterSpacing = 3.sp)
                 Column(
                     Modifier.fillMaxWidth().background(
@@ -276,7 +278,6 @@ private fun DrxcosDiscordApp(
                     ) { Text(if (testing) "Testing…" else "Run connection test") }
                     Text(testMessage, color = if (testMessage.startsWith("PASS")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
                 }
-                Spacer(Modifier.weight(1f))
                 Text("OAuth2 PKCE • encrypted refresh session • Android Keystore", color = Muted, fontSize = 10.sp)
                 Text("DRXCOS is a companion app, not a modified Discord client.", color = Muted, fontSize = 10.sp)
             }
