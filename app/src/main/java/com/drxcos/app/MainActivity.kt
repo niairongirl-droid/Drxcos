@@ -177,7 +177,9 @@ private fun ProfileScreen(modifier: Modifier = Modifier) {
     Page(modifier) {
         PageHeading("Profile", "Discord account features will appear here.")
         InfoCard("Account status", "Not connected")
-        InfoCard("Authorization", "DRXCOS will use Discord OAuth2 and supported public APIs. It will never ask for your Discord password or user token.")
+        InfoCard("Discord application", "Application ID: ${BuildConfig.DISCORD_APPLICATION_ID}")
+        InfoCard("Next step", "OAuth sign-in is not active yet. The redirect URI and official authorization flow must be configured before connecting an account.")
+        InfoCard("Security", "DRXCOS will use Discord OAuth2 and supported public APIs. It will never ask for your Discord password or user token. Keep the Client Secret private and out of the APK.")
     }
 }
 
