@@ -8,7 +8,10 @@
 - Discord application ID: `1583622459087654935`
 - Minimum Android version: Android 8.0 (API 26)
 - UI: dark, purple-accented Compose interface
-- Screens: Home, Modules, Themes, and Profile
+- Screens: Home, Modules, Themes, Activity Studio, and Profile
+- Themes: Midnight Purple, Obsidian, and Violet Glow; selections update the app palette
+- Activity Studio: editable local activity-card preview (does not publish Discord Rich Presence)
+- Modules: early prototype switches; not yet installable plugins
 - Discord sign-in: OAuth2 authorization-code flow with PKCE; requests only the `identify` scope
 - Build: GitHub Actions produces a debug APK artifact
 
