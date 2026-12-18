@@ -76,7 +76,7 @@ object DiscordOAuth {
             .appendQueryParameter("client_id", APP_ID)
             .appendQueryParameter("response_type", "code")
             .appendQueryParameter("redirect_uri", REDIRECT_URI)
-            .appendQueryParameter("scope", "identify")
+            .appendQueryParameter("scope", "identify account.global_name.update")
             .appendQueryParameter("state", state)
             .appendQueryParameter("code_challenge", challenge)
             .appendQueryParameter("code_challenge_method", "S256")
@@ -136,6 +136,39 @@ object DiscordOAuth {
                 }
                 Result.success("@${user.username}")
             } catch (error: Exception) { Result.failure<String>(error) }
+            callback(result)
+        }.start()
+    }
+
+
+    fun updateGlobalName(name: String, callback: (Result<DiscordProfile>) -> Unit) {
+        Thread {
+            val result = try {
+                val cleaned = name.trim()
+                require(cleaned.length in 1..32) { "Display name must be between 1 and 32 characters." }
+                val session = ensureValidSession()
+                val connection = (URL("https://discord.com/api/v10/users/@me/account").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "PATCH"
+                    doOutput = true
+                    setRequestProperty("Authorization", "Bearer ${session.accessToken}")
+                    setRequestProperty("Content-Type", "application/json")
+                    connectTimeout = 15000
+                    readTimeout = 15000
+                }
+                val payload = JSONObject().put("global_name", cleaned).toString()
+                connection.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                val status = connection.responseCode
+                val body = (if (status in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                if (status == 401) throw IllegalStateException("Discord session expired. Reconnect and try again.")
+                if (status == 403 || status == 404) throw IllegalStateException("Discord did not allow profile editing for this authorization. Reconnect and approve the profile-update permission; if it is still denied, this feature is unavailable for the app.")
+                if (status !in 200..299) throw IllegalStateException("Discord profile update failed (HTTP $status).")
+                val updated = JSONObject(body)
+                val user = fetchCurrentUser(session.accessToken)
+                Result.success(user.copy(displayName = updated.optString("global_name").ifBlank { cleaned }))
+            } catch (error: Exception) {
+                Result.failure<DiscordProfile>(error)
+            }
             callback(result)
         }.start()
     }
