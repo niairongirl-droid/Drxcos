@@ -58,13 +58,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleDiscordCallback(uri: android.net.Uri) {
+        connecting = true
         val handled = DiscordOAuth.handleCallback(uri) { result ->
             runOnUiThread {
                 discordStatus = result
                 connecting = false
             }
         }
-        if (handled) connecting = true
+        if (!handled) connecting = false
     }
 }
 
