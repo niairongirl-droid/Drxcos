@@ -36,6 +36,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        DiscordOAuth.initialize(applicationContext)
         setContent {
             DrxcosDiscordApp(
                 profile = discordProfile,
@@ -53,13 +54,39 @@ class MainActivity : ComponentActivity() {
                 onTest = { runConnectionTest() }
             )
         }
-        intent?.data?.let { handleDiscordCallback(it) }
+        val callbackUri = intent?.data
+        if (callbackUri != null) handleDiscordCallback(callbackUri) else restoreDiscordSession()
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         intent.data?.let { handleDiscordCallback(it) }
+    }
+
+    private fun restoreDiscordSession() {
+        connecting = true
+        discordMessage = "Restoring saved Discord connection…"
+        DiscordOAuth.restoreSession { result ->
+            runOnUiThread {
+                result.fold(
+                    onSuccess = {
+                        discordProfile = it
+                        discordMessage = "Connected to Discord"
+                        testMessage = "Saved session restored successfully."
+                    },
+                    onFailure = {
+                        discordProfile = null
+                        discordMessage = if (it.message?.contains("No saved Discord session") == true) {
+                            "Not connected"
+                        } else {
+                            it.message ?: "Couldn't restore Discord session. Reconnect."
+                        }
+                    }
+                )
+                connecting = false
+            }
+        }
     }
 
     private fun connectDiscord() {
@@ -187,7 +214,7 @@ private fun DrxcosDiscordApp(
                         Text("Discord API Connection Test", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                         Icon(Icons.Default.Refresh, null, tint = Purple)
                     }
-                    Text("Makes a fresh /users/@me request using your current in-memory sign-in session.", color = Muted, fontSize = 12.sp)
+                    Text("Checks the Discord API using your securely saved session and refreshes it when needed.", color = Muted, fontSize = 12.sp)
                     Button(
                         onClick = onTest,
                         enabled = profile != null && !testing,
@@ -197,7 +224,7 @@ private fun DrxcosDiscordApp(
                     Text(testMessage, color = if (testMessage.startsWith("PASS")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("Uses Discord OAuth2 with PKCE • identify scope only • no token saved to storage", color = Muted, fontSize = 10.sp)
+                Text("OAuth2 PKCE • identify scope only • tokens encrypted with Android Keystore", color = Muted, fontSize = 10.sp)
                 Text("DRXCOS is a companion app, not a modified Discord client.", color = Muted, fontSize = 10.sp)
             }
         }
