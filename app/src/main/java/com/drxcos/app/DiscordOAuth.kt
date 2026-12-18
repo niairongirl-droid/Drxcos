@@ -23,6 +23,13 @@ object DiscordOAuth {
     private const val REDIRECT_URI = "discord-$APP_ID:/authorize/callback"
     private var pendingState: String? = null
     private var pendingVerifier: String? = null
+    @Volatile private var activeAccessToken: String? = null
+
+    fun disconnect() {
+        activeAccessToken = null
+        pendingState = null
+        pendingVerifier = null
+    }
 
     fun authorizationIntent(context: Context): Intent {
         val random = SecureRandom()
@@ -88,30 +95,54 @@ object DiscordOAuth {
                 tokenConnection.disconnect()
                 if (tokenStatus !in 200..299) throw IllegalStateException("Discord rejected the token exchange.")
                 val accessToken = JSONObject(tokenBody).getString("access_token")
-                val userConnection = (URL("https://discord.com/api/v10/users/@me").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    setRequestProperty("Authorization", "Bearer $accessToken")
-                    connectTimeout = 15000
-                    readTimeout = 15000
-                }
-                val userStatus = userConnection.responseCode
-                val userBody = (if (userStatus in 200..299) userConnection.inputStream else userConnection.errorStream)
-                    ?.bufferedReader()?.use { it.readText() }.orEmpty()
-                userConnection.disconnect()
-                if (userStatus !in 200..299) throw IllegalStateException("Discord profile request failed.")
-                val user = JSONObject(userBody)
-                val userId = user.getString("id")
-                val username = user.optString("username", "Discord user")
-                val displayName = user.optString("global_name").ifBlank { username }
-                val avatarHash = user.optString("avatar").takeIf { it.isNotBlank() && it != "null" }
-                val avatarUrl = avatarHash?.let { "https://cdn.discordapp.com/avatars/$userId/$it.png?size=128" }
-                Result.success(DiscordProfile(userId, username, displayName, avatarUrl))
+                activeAccessToken = accessToken
+                val user = fetchCurrentUser(accessToken)
+                Result.success(user)
             } catch (error: Exception) {
+                activeAccessToken = null
                 Result.failure<DiscordProfile>(error)
             }
             callback(result)
         }.start()
         return true
+    }
+
+    fun testCurrentConnection(callback: (Result<String>) -> Unit) {
+        val token = activeAccessToken
+        if (token.isNullOrBlank()) {
+            callback(Result.failure(IllegalStateException("Connect Discord first.")))
+            return
+        }
+        Thread {
+            val result = try {
+                val user = fetchCurrentUser(token)
+                Result.success("@${user.username}")
+            } catch (error: Exception) {
+                Result.failure<String>(error)
+            }
+            callback(result)
+        }.start()
+    }
+
+    private fun fetchCurrentUser(accessToken: String): DiscordProfile {
+        val connection = (URL("https://discord.com/api/v10/users/@me").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            setRequestProperty("Authorization", "Bearer $accessToken")
+            connectTimeout = 15000
+            readTimeout = 15000
+        }
+        val status = connection.responseCode
+        val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader()?.use { it.readText() }.orEmpty()
+        connection.disconnect()
+        if (status !in 200..299) throw IllegalStateException("Discord profile request failed (HTTP $status). Reconnect if your session expired.")
+        val user = JSONObject(body)
+        val userId = user.getString("id")
+        val username = user.optString("username", "Discord user")
+        val displayName = user.optString("global_name").ifBlank { username }
+        val avatarHash = user.optString("avatar").takeIf { it.isNotBlank() && it != "null" }
+        val avatarUrl = avatarHash?.let { "https://cdn.discordapp.com/avatars/$userId/$it.png?size=128" }
+        return DiscordProfile(userId, username, displayName, avatarUrl)
     }
 
     private fun enc(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name())
