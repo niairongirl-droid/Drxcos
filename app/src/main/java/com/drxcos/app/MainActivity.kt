@@ -26,9 +26,45 @@ private val Purple = Color(0xFF9B5CFF)
 private val Muted = Color(0xFFAAA2B8)
 
 class MainActivity : ComponentActivity() {
+    private var discordStatus by mutableStateOf("Not connected")
+    private var connecting by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { DrxcosApp() }
+        setContent {
+            DrxcosApp(
+                discordStatus = discordStatus,
+                connecting = connecting,
+                onConnectDiscord = { connectDiscord() }
+            )
+        }
+        intent?.data?.let { handleDiscordCallback(it) }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.data?.let { handleDiscordCallback(it) }
+    }
+
+    private fun connectDiscord() {
+        connecting = true
+        try {
+            startActivity(DiscordOAuth.authorizationIntent(this))
+        } catch (error: Exception) {
+            connecting = false
+            discordStatus = "Couldn't open Discord authorization."
+        }
+    }
+
+    private fun handleDiscordCallback(uri: android.net.Uri) {
+        val handled = DiscordOAuth.handleCallback(uri) { result ->
+            runOnUiThread {
+                discordStatus = result
+                connecting = false
+            }
+        }
+        if (handled) connecting = true
     }
 }
 
@@ -37,7 +73,11 @@ private enum class Screen(val label: String) {
 }
 
 @Composable
-private fun DrxcosApp() {
+private fun DrxcosApp(
+    discordStatus: String,
+    connecting: Boolean,
+    onConnectDiscord: () -> Unit
+) {
     var selected by remember { mutableStateOf(Screen.Home) }
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -79,7 +119,12 @@ private fun DrxcosApp() {
                 Screen.Home -> HomeScreen(Modifier.padding(padding))
                 Screen.Modules -> ModulesScreen(Modifier.padding(padding))
                 Screen.Themes -> ThemesScreen(Modifier.padding(padding))
-                Screen.Profile -> ProfileScreen(Modifier.padding(padding))
+                Screen.Profile -> ProfileScreen(
+                    Modifier.padding(padding),
+                    discordStatus,
+                    connecting,
+                    onConnectDiscord
+                )
             }
         }
     }
@@ -173,13 +218,26 @@ private fun ThemesScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun ProfileScreen(modifier: Modifier = Modifier) {
+private fun ProfileScreen(
+    modifier: Modifier = Modifier,
+    discordStatus: String,
+    connecting: Boolean,
+    onConnectDiscord: () -> Unit
+) {
     Page(modifier) {
-        PageHeading("Profile", "Discord account features will appear here.")
-        InfoCard("Account status", "Not connected")
+        PageHeading("Profile", "Connect your Discord account securely.")
+        InfoCard("Account status", discordStatus)
+        Button(
+            onClick = onConnectDiscord,
+            enabled = !connecting && !discordStatus.startsWith("Connected as"),
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Purple)
+        ) {
+            Text(if (connecting) "Waiting for Discord..." else "Connect Discord")
+        }
         InfoCard("Discord application", "Application ID: ${BuildConfig.DISCORD_APPLICATION_ID}")
-        InfoCard("Next step", "OAuth sign-in is not active yet. The redirect URI and official authorization flow must be configured before connecting an account.")
-        InfoCard("Security", "DRXCOS will use Discord OAuth2 and supported public APIs. It will never ask for your Discord password or user token. Keep the Client Secret private and out of the APK.")
+        InfoCard("Permissions", "DRXCOS currently requests only identify, which allows it to read your basic Discord profile.")
+        InfoCard("Security", "Sign-in uses OAuth2 with PKCE. The access token is kept in memory only for this early build; no password or Client Secret is collected.")
     }
 }
 
