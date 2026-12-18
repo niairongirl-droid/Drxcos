@@ -21,9 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 
-private val Background = Color(0xFF090711)
-private val SurfaceDark = Color(0xFF171322)
-private val Purple = Color(0xFF9B5CFF)
 private val Muted = Color(0xFFAAA2B8)
 
 class MainActivity : ComponentActivity() {
@@ -86,7 +83,7 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Screen(val label: String) {
-    Home("Home"), Modules("Modules"), Themes("Themes"), Profile("Profile")
+    Home("Home"), Modules("Modules"), Themes("Themes"), Studio("Studio"), Profile("Profile")
 }
 
 @Composable
@@ -98,23 +95,30 @@ private fun DrxcosApp(
     onDisconnectDiscord: () -> Unit
 ) {
     var selected by remember { mutableStateOf(Screen.Home) }
+    var activeTheme by remember { mutableStateOf("Midnight MaterialTheme.colorScheme.primary") }
+    val themeColors = when (activeTheme) {
+        "Obsidian" -> Triple(Color(0xFF080A0F), Color(0xFF171B24), Color(0xFF83A4FF))
+        "Violet Glow" -> Triple(Color(0xFF100715), Color(0xFF24132E), Color(0xFFD36BFF))
+        else -> Triple(Color(0xFF090711), Color(0xFF171322), Color(0xFF9B5CFF))
+    }
     MaterialTheme(
         colorScheme = darkColorScheme(
-            background = Background,
-            surface = SurfaceDark,
-            primary = Purple,
-            secondary = Color(0xFFC18AFF)
+            background = themeColors.first,
+            surface = themeColors.second,
+            primary = themeColors.third,
+            secondary = themeColors.third.copy(alpha = 0.82f)
         )
     ) {
         Scaffold(
-            containerColor = Background,
+            containerColor = MaterialTheme.colorScheme.background,
             bottomBar = {
-                NavigationBar(containerColor = SurfaceDark, contentColor = Purple) {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surface, contentColor = MaterialTheme.colorScheme.primary) {
                     Screen.entries.forEach { screen ->
                         val icon = when (screen) {
                             Screen.Home -> Icons.Default.Home
                             Screen.Modules -> Icons.Default.Extension
                             Screen.Themes -> Icons.Default.Palette
+                            Screen.Studio -> Icons.Default.AutoAwesome
                             Screen.Profile -> Icons.Default.Person
                         }
                         NavigationBarItem(
@@ -123,7 +127,7 @@ private fun DrxcosApp(
                             icon = { Icon(icon, contentDescription = screen.label) },
                             label = { Text(screen.label) },
                             colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = Purple,
+                                selectedIconColor = MaterialTheme.colorScheme.primary,
                                 selectedTextColor = Color.White,
                                 indicatorColor = Color(0xFF302044),
                                 unselectedIconColor = Muted,
@@ -137,7 +141,8 @@ private fun DrxcosApp(
             when (selected) {
                 Screen.Home -> HomeScreen(Modifier.padding(padding), discordProfile, discordMessage)
                 Screen.Modules -> ModulesScreen(Modifier.padding(padding))
-                Screen.Themes -> ThemesScreen(Modifier.padding(padding))
+                Screen.Themes -> ThemesScreen(Modifier.padding(padding), activeTheme) { activeTheme = it }
+                Screen.Studio -> ActivityStudioScreen(Modifier.padding(padding))
                 Screen.Profile -> ProfileScreen(
                     Modifier.padding(padding), discordProfile, discordMessage, connecting,
                     onConnectDiscord, onDisconnectDiscord
@@ -150,7 +155,7 @@ private fun DrxcosApp(
 @Composable
 private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxSize().background(Background).padding(horizontal = 20.dp, vertical = 22.dp),
+        modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(horizontal = 20.dp, vertical = 22.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
@@ -160,7 +165,7 @@ private fun Page(modifier: Modifier = Modifier, content: @Composable ColumnScope
 private fun HomeScreen(modifier: Modifier = Modifier, profile: DiscordProfile?, message: String) {
     Page(modifier) {
         Text("DRXCOS", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
-        Text("YOUR DISCORD COMPANION", color = Purple, fontSize = 11.sp, letterSpacing = 2.sp)
+        Text("YOUR DISCORD COMPANION", color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, letterSpacing = 2.sp)
         Box(
             Modifier.fillMaxWidth().background(
                 Brush.linearGradient(listOf(Color(0xFF392052), Color(0xFF171322))),
@@ -170,7 +175,7 @@ private fun HomeScreen(modifier: Modifier = Modifier, profile: DiscordProfile?, 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("WELCOME TO DRXCOS", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
                 Text("A customizable Discord companion built for your setup.", color = Muted)
-                Text("VERSION 0.2.0 • EARLY BUILD", color = Color(0xFFC18AFF), fontSize = 10.sp)
+                Text("VERSION 0.3.0 • EARLY BUILD", color = Color(0xFFC18AFF), fontSize = 10.sp)
             }
         }
         SectionTitle("QUICK ACCESS")
@@ -200,7 +205,7 @@ private fun ModulesScreen(modifier: Modifier = Modifier) {
 @Composable
 private fun ModuleToggle(title: String, subtitle: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -212,26 +217,69 @@ private fun ModuleToggle(title: String, subtitle: String, enabled: Boolean, onCh
 }
 
 @Composable
-private fun ThemesScreen(modifier: Modifier = Modifier) {
-    var active by remember { mutableStateOf("Midnight Purple") }
+private fun ThemesScreen(modifier: Modifier = Modifier, active: String, onSelect: (String) -> Unit) {
     Page(modifier) {
         PageHeading("Themes", "Pick a visual style.")
-        listOf("Midnight Purple", "Obsidian", "Violet Glow").forEach { name ->
+        listOf("Midnight MaterialTheme.colorScheme.primary", "Obsidian", "Violet Glow").forEach { name ->
             Row(
-                Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp))
-                    .clickable { active = name }.padding(16.dp),
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp))
+                    .clickable { onSelect(name) }.padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(Modifier.size(38.dp).background(
-                    Brush.linearGradient(listOf(Purple, Color(0xFF241333))),
+                    Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, Color(0xFF241333))),
                     RoundedCornerShape(12.dp)
                 ))
                 Spacer(Modifier.width(12.dp))
                 Text(name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                if (active == name) Icon(Icons.Default.CheckCircle, null, tint = Purple)
+                if (active == name) Icon(Icons.Default.CheckCircle, null, tint = MaterialTheme.colorScheme.primary)
             }
         }
         Text("Selected: $active", color = Muted)
+        InfoCard("Theme applied", "Your selection changes the app background, surfaces, and accent color.")
+    }
+}
+
+@Composable
+private fun ActivityStudioScreen(modifier: Modifier = Modifier) {
+    var activityTitle by remember { mutableStateOf("Playing DRXCOS") }
+    var activityDetails by remember { mutableStateOf("Customizing my Discord setup") }
+    var activityState by remember { mutableStateOf("Building a new theme") }
+    Page(modifier) {
+        PageHeading("Activity Studio", "Create a local Rich Presence-style preview.")
+        OutlinedTextField(
+            value = activityTitle,
+            onValueChange = { activityTitle = it },
+            label = { Text("Activity title") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = activityDetails,
+            onValueChange = { activityDetails = it },
+            label = { Text("Details") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        OutlinedTextField(
+            value = activityState,
+            onValueChange = { activityState = it },
+            label = { Text("State") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true
+        )
+        SectionTitle("LIVE PREVIEW")
+        Column(
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("DRXCOS", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Text(activityTitle.ifBlank { "Activity title" }, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(activityDetails.ifBlank { "Details appear here" }, color = Muted)
+            Text(activityState.ifBlank { "State appears here" }, color = Muted, fontSize = 12.sp)
+            Text("PREVIEW ONLY", color = MaterialTheme.colorScheme.primary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        InfoCard("Discord limitation", "This editor previews an activity card inside DRXCOS. It does not publish a custom Rich Presence to your Discord profile; Discord does not provide a general mobile API for that.")
     }
 }
 
@@ -252,7 +300,7 @@ private fun ProfileScreen(
                 onClick = onConnectDiscord,
                 enabled = !connecting,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) { Text(if (connecting) "Waiting for Discord..." else "Connect Discord") }
         } else {
             OutlinedButton(
@@ -270,7 +318,7 @@ private fun ProfileScreen(
 @Composable
 private fun DiscordAccountCard(profile: DiscordProfile) {
     Row(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (profile.avatarUrl != null) {
@@ -301,16 +349,16 @@ private fun PageHeading(title: String, subtitle: String) {
 
 @Composable
 private fun SectionTitle(title: String) {
-    Text(title, color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+    Text(title, color = MaterialTheme.colorScheme.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
 }
 
 @Composable
 private fun FeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, subtitle: String) {
     Row(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = Purple, modifier = Modifier.size(26.dp))
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
         Spacer(Modifier.width(14.dp))
         Column {
             Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
@@ -322,7 +370,7 @@ private fun FeatureCard(icon: androidx.compose.ui.graphics.vector.ImageVector, t
 @Composable
 private fun InfoCard(title: String, body: String) {
     Column(
-        Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(16.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(16.dp)).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Text(title, color = Color.White, fontWeight = FontWeight.SemiBold)
