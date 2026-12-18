@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
     private var discordMessage by mutableStateOf("Not connected")
     private var connecting by mutableStateOf(false)
     private var testMessage by mutableStateOf("Not tested yet")
+    private var profileUpdateMessage by mutableStateOf("Edit your display name and apply it to Discord.")
+    private var updatingProfile by mutableStateOf(false)
     private var testing by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,6 +46,10 @@ class MainActivity : ComponentActivity() {
                 connecting = connecting,
                 testMessage = testMessage,
                 testing = testing,
+                profileUpdateMessage = profileUpdateMessage,
+                updatingProfile = updatingProfile,
+                onUpdateProfile = { updateProfile(it) },
+                onReconnect = { DiscordOAuth.disconnect(); discordProfile = null; connectDiscord() },
                 onConnect = { connectDiscord() },
                 onDisconnect = {
                     DiscordOAuth.disconnect()
@@ -121,6 +127,23 @@ class MainActivity : ComponentActivity() {
         if (!handled) connecting = false
     }
 
+    private fun updateProfile(name: String) {
+        updatingProfile = true
+        profileUpdateMessage = "Updating your Discord display name…"
+        ProfileUpdaterPlugin.updateDisplayName(name) { result ->
+            runOnUiThread {
+                result.fold(
+                    onSuccess = {
+                        discordProfile = it
+                        profileUpdateMessage = "UPDATED — Discord display name is now ${it.displayName}."
+                    },
+                    onFailure = { profileUpdateMessage = "NOT UPDATED — ${it.message ?: "Profile update failed"}" }
+                )
+                updatingProfile = false
+            }
+        }
+    }
+
     private fun runConnectionTest() {
         testing = true
         testMessage = "Checking Discord API…"
@@ -143,6 +166,10 @@ private fun DrxcosDiscordApp(
     connecting: Boolean,
     testMessage: String,
     testing: Boolean,
+    profileUpdateMessage: String,
+    updatingProfile: Boolean,
+    onUpdateProfile: (String) -> Unit,
+    onReconnect: () -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
     onTest: () -> Unit
@@ -191,6 +218,7 @@ private fun DrxcosDiscordApp(
                         }
                         Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8BE0AE))
                     }
+                    OutlinedButton(onClick = onReconnect, modifier = Modifier.fillMaxWidth()) { Text("Reconnect with profile permission") }
                     OutlinedButton(onClick = onDisconnect, modifier = Modifier.fillMaxWidth()) { Text("Disconnect Discord") }
                 } else {
                     Text(connectionMessage, color = Muted, fontSize = 13.sp)
@@ -205,7 +233,32 @@ private fun DrxcosDiscordApp(
                         Text(if (connecting) "Waiting for Discord…" else "Connect Discord")
                     }
                 }
-                Text("TEST PLUGIN", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+                Text("PLUGIN 01 • PERSONAL PROFILE UPDATER", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                var editedDisplayName by remember(profile?.id, profile?.displayName) { mutableStateOf(profile?.displayName.orEmpty()) }
+                Column(
+                    Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Discord display name", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Change the display name shown on your Discord profile. This does not change your unique @username.", color = Muted, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = editedDisplayName,
+                        onValueChange = { editedDisplayName = it.take(32) },
+                        enabled = profile != null && !updatingProfile,
+                        label = { Text("New display name") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onUpdateProfile(editedDisplayName) },
+                        enabled = profile != null && !updatingProfile && editedDisplayName.trim().isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                    ) { Text(if (updatingProfile) "Updating…" else "Update Discord profile") }
+                    Text(profileUpdateMessage, color = if (profileUpdateMessage.startsWith("UPDATED")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
+                    if (profile == null) Text("Connect Discord to use this plugin.", color = Muted, fontSize = 11.sp)
+                }
+                Text("CONNECTION DIAGNOSTIC", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Column(
                     Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
