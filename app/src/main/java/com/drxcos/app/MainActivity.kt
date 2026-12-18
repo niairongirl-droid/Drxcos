@@ -34,23 +34,26 @@ class MainActivity : ComponentActivity() {
     private var discordMessage by mutableStateOf("Not connected")
     private var connecting by mutableStateOf(false)
     private var testMessage by mutableStateOf("Not tested yet")
-    private var profileUpdateMessage by mutableStateOf("Edit your display name and apply it to Discord.")
+    private var localDisplayName by mutableStateOf("")
+    private var profileUpdateMessage by mutableStateOf("Your local Drxco name has not been customized.")
     private var updatingProfile by mutableStateOf(false)
     private var testing by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DiscordOAuth.initialize(applicationContext)
+        localDisplayName = getSharedPreferences("drxco_local_profile", MODE_PRIVATE).getString("display_name", "").orEmpty()
         setContent {
             DrxcosDiscordApp(
                 profile = discordProfile,
+                localDisplayName = localDisplayName,
                 connectionMessage = discordMessage,
                 connecting = connecting,
                 testMessage = testMessage,
                 testing = testing,
                 profileUpdateMessage = profileUpdateMessage,
                 updatingProfile = updatingProfile,
-                onUpdateProfile = { updateProfile(it) },
+                onUpdateProfile = { saveLocalDisplayName(it) },
                 onReconnect = { DiscordOAuth.disconnect(); discordProfile = null; connectDiscord() },
                 onConnect = { connectDiscord() },
                 onDisconnect = {
@@ -129,21 +132,16 @@ class MainActivity : ComponentActivity() {
         if (!handled) connecting = false
     }
 
-    private fun updateProfile(name: String) {
-        updatingProfile = true
-        profileUpdateMessage = "Updating your Discord display name…"
-        ProfileUpdaterPlugin.updateDisplayName(name) { result ->
-            runOnUiThread {
-                result.fold(
-                    onSuccess = {
-                        discordProfile = it
-                        profileUpdateMessage = "UPDATED — Discord display name is now ${it.displayName}."
-                    },
-                    onFailure = { profileUpdateMessage = "NOT UPDATED — ${it.message ?: "Profile update failed"}" }
-                )
-                updatingProfile = false
-            }
+    private fun saveLocalDisplayName(name: String) {
+        val cleaned = name.trim()
+        if (cleaned.isEmpty()) {
+            profileUpdateMessage = "Enter a display name first."
+            return
         }
+        localDisplayName = cleaned
+        getSharedPreferences("drxco_local_profile", MODE_PRIVATE)
+            .edit().putString("display_name", cleaned).apply()
+        profileUpdateMessage = "SAVED LOCALLY — Drxco will show “$cleaned”. Your Discord profile is unchanged."
     }
 
     private fun runConnectionTest() {
@@ -164,6 +162,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DrxcosDiscordApp(
     profile: DiscordProfile?,
+    localDisplayName: String,
     connectionMessage: String,
     connecting: Boolean,
     testMessage: String,
@@ -214,7 +213,8 @@ private fun DrxcosDiscordApp(
                         }
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(profile.displayName, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text(localDisplayName.ifBlank { profile.displayName }, color = Color.White, fontWeight = FontWeight.Bold)
+                            if (localDisplayName.isNotBlank()) Text("Local Drxco name", color = Purple, fontSize = 10.sp)
                             Text("@${profile.username}", color = Muted, fontSize = 12.sp)
                             Text("CONNECTED", color = Color(0xFF8BE0AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
@@ -235,19 +235,19 @@ private fun DrxcosDiscordApp(
                         Text(if (connecting) "Waiting for Discord…" else "Connect Discord")
                     }
                 }
-                Text("PLUGIN 01 • PERSONAL PROFILE UPDATER", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Text("LOCAL ACCOUNT CUSTOMIZATION", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
                 var editedDisplayName by remember(profile?.id, profile?.displayName) { mutableStateOf(profile?.displayName.orEmpty()) }
                 Column(
                     Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("Discord display name", color = Color.White, fontWeight = FontWeight.Bold)
-                    Text("Change the display name shown on your Discord profile. This does not change your unique @username.", color = Muted, fontSize = 12.sp)
+                    Text("Drxco account display name", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Customize the name shown on your account card inside Drxco. This is saved only on this device; your real Discord username and profile stay unchanged.", color = Muted, fontSize = 12.sp)
                     OutlinedTextField(
                         value = editedDisplayName,
                         onValueChange = { editedDisplayName = it.take(32) },
                         enabled = profile != null && !updatingProfile,
-                        label = { Text("New display name") },
+                        label = { Text("Name shown in Drxco") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -256,8 +256,8 @@ private fun DrxcosDiscordApp(
                         enabled = profile != null && !updatingProfile && editedDisplayName.trim().isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Purple)
-                    ) { Text(if (updatingProfile) "Updating…" else "Update Discord profile") }
-                    Text(profileUpdateMessage, color = if (profileUpdateMessage.startsWith("UPDATED")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
+                    ) { Text(if (updatingProfile) "Saving…" else "Save local name") }
+                    Text(profileUpdateMessage, color = if (profileUpdateMessage.startsWith("SAVED LOCALLY")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
                     if (profile == null) Text("Connect Discord to use this plugin.", color = Muted, fontSize = 11.sp)
                 }
                 Text("CONNECTION DIAGNOSTIC", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
