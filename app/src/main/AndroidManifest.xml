@@ -4,7 +4,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="DRXCOS"
+        android:label="Drxco"
         android:icon="@drawable/ic_launcher"
         android:roundIcon="@drawable/ic_launcher"
         android:supportsRtl="true"
