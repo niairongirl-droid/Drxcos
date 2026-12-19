@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
     private var connecting by mutableStateOf(false)
     private var testMessage by mutableStateOf("Not tested yet")
     private var localDisplayName by mutableStateOf("")
+    private var localBaseUsername by mutableStateOf("")
     private var profileUpdateMessage by mutableStateOf("Your local Drxco name has not been customized.")
     private var updatingProfile by mutableStateOf(false)
     private var testing by mutableStateOf(false)
@@ -43,10 +44,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DiscordOAuth.initialize(applicationContext)
         localDisplayName = getSharedPreferences("drxco_local_profile", MODE_PRIVATE).getString("display_name", "").orEmpty()
+        localBaseUsername = getSharedPreferences("drxco_local_profile", MODE_PRIVATE).getString("base_username", "").orEmpty()
         setContent {
             DrxcosDiscordApp(
                 profile = discordProfile,
                 localDisplayName = localDisplayName,
+                localBaseUsername = localBaseUsername,
                 connectionMessage = discordMessage,
                 connecting = connecting,
                 testMessage = testMessage,
@@ -54,6 +57,7 @@ class MainActivity : ComponentActivity() {
                 profileUpdateMessage = profileUpdateMessage,
                 updatingProfile = updatingProfile,
                 onUpdateProfile = { saveLocalDisplayName(it) },
+                onUpdateBaseUsername = { saveLocalBaseUsername(it) },
                 onReconnect = { DiscordOAuth.disconnect(); discordProfile = null; connectDiscord() },
                 onConnect = { connectDiscord() },
                 onDisconnect = {
@@ -144,6 +148,18 @@ class MainActivity : ComponentActivity() {
         profileUpdateMessage = "SAVED LOCALLY — Drxco will show “$cleaned”. Your Discord profile is unchanged."
     }
 
+    private fun saveLocalBaseUsername(username: String) {
+        val cleaned = username.trim().removePrefix("@")
+        if (!cleaned.matches(Regex("[A-Za-z0-9_.]+"))) {
+            profileUpdateMessage = "Enter a valid local username using letters, numbers, underscores, or periods."
+            return
+        }
+        localBaseUsername = cleaned
+        getSharedPreferences("drxco_local_profile", MODE_PRIVATE)
+            .edit().putString("base_username", cleaned).apply()
+        profileUpdateMessage = "SAVED LOCALLY — Drxco will show @$cleaned. Your Discord username is unchanged."
+    }
+
     private fun runConnectionTest() {
         testing = true
         testMessage = "Checking Discord API…"
@@ -163,6 +179,7 @@ class MainActivity : ComponentActivity() {
 private fun DrxcosDiscordApp(
     profile: DiscordProfile?,
     localDisplayName: String,
+    localBaseUsername: String,
     connectionMessage: String,
     connecting: Boolean,
     testMessage: String,
@@ -170,6 +187,7 @@ private fun DrxcosDiscordApp(
     profileUpdateMessage: String,
     updatingProfile: Boolean,
     onUpdateProfile: (String) -> Unit,
+    onUpdateBaseUsername: (String) -> Unit,
     onReconnect: () -> Unit,
     onConnect: () -> Unit,
     onDisconnect: () -> Unit,
@@ -215,7 +233,7 @@ private fun DrxcosDiscordApp(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(localDisplayName.ifBlank { profile.displayName }, color = Color.White, fontWeight = FontWeight.Bold)
                             if (localDisplayName.isNotBlank()) Text("Local Drxco name", color = Purple, fontSize = 10.sp)
-                            Text("@${profile.username}", color = Muted, fontSize = 12.sp)
+                            Text("@${localBaseUsername.ifBlank { profile.username }}", color = Muted, fontSize = 12.sp)
                             Text("CONNECTED", color = Color(0xFF8BE0AE), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                         Icon(Icons.Default.CheckCircle, null, tint = Color(0xFF8BE0AE))
@@ -259,6 +277,28 @@ private fun DrxcosDiscordApp(
                     ) { Text(if (updatingProfile) "Saving…" else "Save local name") }
                     Text(profileUpdateMessage, color = if (profileUpdateMessage.startsWith("SAVED LOCALLY")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
                     if (profile == null) Text("Connect Discord to use this plugin.", color = Muted, fontSize = 11.sp)
+                }
+                var editedBaseUsername by remember(profile?.id, profile?.username) { mutableStateOf(localBaseUsername.ifBlank { profile?.username.orEmpty() }) }
+                Column(
+                    Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Drxco base username", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Set the @username shown in Drxco. This local label is saved on this device and does not change your Discord username.", color = Muted, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = editedBaseUsername,
+                        onValueChange = { editedBaseUsername = it.take(32) },
+                        enabled = profile != null,
+                        label = { Text("Base username") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { onUpdateBaseUsername(editedBaseUsername) },
+                        enabled = profile != null && editedBaseUsername.trim().isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                    ) { Text("Save local base username") }
                 }
                 Text("CONNECTION DIAGNOSTIC", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Column(
