@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Drxco</string>
+    <string name="drxco_accessibility_description">Shows your chosen local DRXCO alias as a small overlay while Discord is open. It does not read screen contents or messages.</string>
+</resources>
