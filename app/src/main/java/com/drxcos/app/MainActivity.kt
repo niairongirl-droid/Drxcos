@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -196,6 +197,7 @@ private fun DrxcosDiscordApp(
     onDisconnect: () -> Unit,
     onTest: () -> Unit
 ) {
+    val context = LocalContext.current
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Purple,
         secondary = Color(0xFFDBB2FF),
@@ -337,11 +339,11 @@ private fun DrxcosDiscordApp(
                     Text("Show your DRXCO alias over Discord", color = Color.White, fontWeight = FontWeight.Bold)
                     Text("Android does not let another app replace Discord's built-in name text. DRXCO can show a small, local-only label while Discord is open. It does not read messages or inspect chat contents.", color = Muted, fontSize = 12.sp)
                     OutlinedButton(
-                        onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
+                        onClick = { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("1. Allow display over other apps") }
                     Button(
-                        onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Purple)
                     ) { Text("2. Enable DRXCO Discord companion") }
