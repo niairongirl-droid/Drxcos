@@ -254,7 +254,7 @@ private fun DrxcosDiscordApp(
                     }
                 }
                 Text("LOCAL ACCOUNT CUSTOMIZATION", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                var editedDisplayName by remember(profile?.id, profile?.displayName) { mutableStateOf(profile?.displayName.orEmpty()) }
+                var editedDisplayName by remember(profile?.id, profile?.displayName, localDisplayName) { mutableStateOf(localDisplayName.ifBlank { profile?.displayName.orEmpty() }) }
                 Column(
                     Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -278,7 +278,7 @@ private fun DrxcosDiscordApp(
                     Text(profileUpdateMessage, color = if (profileUpdateMessage.startsWith("SAVED LOCALLY")) Color(0xFF8BE0AE) else Muted, fontSize = 12.sp)
                     if (profile == null) Text("Connect Discord to use this plugin.", color = Muted, fontSize = 11.sp)
                 }
-                var editedBaseUsername by remember(profile?.id, profile?.username) { mutableStateOf(localBaseUsername.ifBlank { profile?.username.orEmpty() }) }
+                var editedBaseUsername by remember(profile?.id, profile?.username, localBaseUsername) { mutableStateOf(localBaseUsername.ifBlank { profile?.username.orEmpty() }) }
                 Column(
                     Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -299,6 +299,32 @@ private fun DrxcosDiscordApp(
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = Purple)
                     ) { Text("Save local base username") }
+                }
+                Text("DRXCO LOCAL IDENTITY PREVIEW", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Column(
+                    Modifier.fillMaxWidth().background(
+                        Brush.linearGradient(listOf(Color(0xFF30203F), Color(0xFF17111F))),
+                        RoundedCornerShape(20.dp)
+                    ).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("How your custom identity appears in Drxco", color = Color.White, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (profile?.avatarUrl != null) {
+                            AsyncImage(profile.avatarUrl, contentDescription = "Discord avatar preview", modifier = Modifier.size(58.dp).background(Color(0xFF302044), CircleShape))
+                        } else {
+                            Box(Modifier.size(58.dp).background(Color(0xFF49305D), CircleShape), contentAlignment = Alignment.Center) {
+                                Text((localDisplayName.ifBlank { profile?.displayName.orEmpty() }).take(1).uppercase().ifBlank { "D" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(localDisplayName.ifBlank { profile?.displayName ?: "Your display name" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text("@${localBaseUsername.ifBlank { profile?.username ?: "username" }}", color = Color(0xFFC8B7D8), fontSize = 13.sp)
+                            Text("DRXCO LOCAL PROFILE", color = Color(0xFFB98AF2), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        }
+                    }
+                    Text("This is a local display customization. It changes how your identity is shown inside Drxco, not inside the official Discord app or to other people.", color = Muted, fontSize = 11.sp)
                 }
                 Text("CONNECTION DIAGNOSTIC", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Column(
