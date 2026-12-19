@@ -1,6 +1,9 @@
 package com.drxcos.app
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -325,6 +328,24 @@ private fun DrxcosDiscordApp(
                         }
                     }
                     Text("This is a local display customization. It changes how your identity is shown inside Drxco, not inside the official Discord app or to other people.", color = Muted, fontSize = 11.sp)
+                }
+                Text("DISCORD ON-SCREEN COMPANION", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                Column(
+                    Modifier.fillMaxWidth().background(SurfaceDark, RoundedCornerShape(18.dp)).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Show your DRXCO alias over Discord", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Android does not let another app replace Discord's built-in name text. DRXCO can show a small, local-only label while Discord is open. It does not read messages or inspect chat contents.", color = Muted, fontSize = 12.sp)
+                    OutlinedButton(
+                        onClick = { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("1. Allow display over other apps") }
+                    Button(
+                        onClick = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = Purple)
+                    ) { Text("2. Enable DRXCO Discord companion") }
+                    Text("After enabling both permissions, return to Discord. The DRXCO label uses your saved local display name.", color = Muted, fontSize = 11.sp)
                 }
                 Text("CONNECTION DIAGNOSTIC", color = Purple, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Column(
